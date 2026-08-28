@@ -26,7 +26,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Renderer ─────────────────────────────────────────────────────────────────
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 3));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
@@ -57,15 +57,16 @@ scene.add(sun);
 // ─── Procedural specular map ──────────────────────────────────────────────────
 // Parse day texture pixels to detect oceans (blue) vs land (brown/green)
 // Built on canvas after dayTexture loads — avoids any external texture dependency.
-function buildSpecMap(dayImg, size = 512) {
+function buildSpecMap(dayImg, size = 2048) {
   const c  = document.createElement('canvas');
   c.width  = size;
-  c.height = size;
+  c.height = size / 2;
   const ctx = c.getContext('2d');
-  ctx.drawImage(dayImg, 0, 0, size, size);
-  const px  = ctx.getImageData(0, 0, size, size).data;
-  const out = ctx.createImageData(size, size);
-  for (let i = 0; i < size * size; i++) {
+  ctx.drawImage(dayImg, 0, 0, size, size / 2);
+  const h2 = size / 2;
+  const px  = ctx.getImageData(0, 0, size, h2).data;
+  const out = ctx.createImageData(size, h2);
+  for (let i = 0; i < size * h2; i++) {
     const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
     // ocean pixels are blue-dominant; land is green/brown
     const ocean = (b > r * 1.1 && b > g * 0.85) ? 1 : 0;
@@ -82,18 +83,19 @@ function buildSpecMap(dayImg, size = 512) {
 }
 
 // Procedural night (city lights) map — warm yellow dots scattered over land
-function buildNightMap(dayImg, size = 512) {
+function buildNightMap(dayImg, size = 2048) {
+  const h2 = size / 2;
   const c  = document.createElement('canvas');
   c.width  = size;
-  c.height = size;
+  c.height = h2;
   const ctx = c.getContext('2d');
   // Black base
   ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, size, size);
-  ctx.drawImage(dayImg, 0, 0, size, size);
-  const px  = ctx.getImageData(0, 0, size, size).data;
-  const out = ctx.createImageData(size, size);
-  for (let i = 0; i < size * size; i++) {
+  ctx.fillRect(0, 0, size, h2);
+  ctx.drawImage(dayImg, 0, 0, size, h2);
+  const px  = ctx.getImageData(0, 0, size, h2).data;
+  const out = ctx.createImageData(size, h2);
+  for (let i = 0; i < size * h2; i++) {
     const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
     const isLand = !(b > r * 1.1 && b > g * 0.85);
     // Sparse bright warm dots simulating city lights
@@ -193,7 +195,7 @@ const GLOBE_FRAG = /* glsl */`
   }
 `;
 
-const sphereGeo = new THREE.SphereGeometry(1, 64, 64);
+const sphereGeo = new THREE.SphereGeometry(1, 96, 96);
 const globeUni  = {
   dayMap:   { value: null },
   specMap:  { value: null },
